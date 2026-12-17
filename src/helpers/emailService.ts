@@ -160,3 +160,59 @@ export const sendPasswordResetToken = async (
     throw error
   }
 }
+
+// "Set your password" email for a business account created by the Carus team
+export const sendBusinessInvite = async (
+  first_name: string,
+  email: string,
+  companyName: string,
+  token: string,
+) => {
+  const html = renderTemplate('businessInvite.pug', {
+    first_name,
+    companyName,
+    subject: 'Your Carus for Business account is ready',
+    link: `${process.env.FRONTEND_URL}/reset-password?token=${token}&welcome=business`,
+  })
+  const result = await resend.emails.send({
+    from: `CARUS RECYCLING <${getRequiredEnv('FROM_MAIL')}>`,
+    to: email,
+    subject: `${companyName} is set up on Carus for Business`,
+    html,
+  })
+  if (result.error) throw new Error(result.error.message)
+  return result
+}
+
+export interface WeeklyUpdateContent {
+  first_name: string
+  subject: string
+  headline: string
+  lines: string[]
+  stats: { label: string; value: string }[]
+  tip: string
+  note: string | null
+  ctaText: string
+  ctaLink: string
+  unsubscribeLink: string
+}
+
+// The weekly update email (see services/weeklyEmail.service.ts)
+export const sendWeeklyUpdate = async (
+  email: string,
+  content: WeeklyUpdateContent,
+) => {
+  const html = renderTemplate('weeklyUpdate.pug', content)
+  const result = await resend.emails.send({
+    from: `CARUS RECYCLING <${getRequiredEnv('FROM_MAIL')}>`,
+    to: email,
+    subject: content.subject,
+    html,
+    headers: {
+      'List-Unsubscribe': `<${content.unsubscribeLink}>`,
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    },
+  })
+  if (result.error) throw new Error(result.error.message)
+  return result
+}

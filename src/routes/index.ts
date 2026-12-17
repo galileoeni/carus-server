@@ -7,6 +7,7 @@ import businessRoutes from '../business/routes'
 import configurationRoutes from '../configurations/routes'
 import contactRoutes from '../contact/routes'
 import donationRoutes from '../donation/routes'
+import emailRoutes from '../emails/routes'
 import redemptionRoutes from '../redemption/routes'
 import scheduleRoutes from '../schedule/routes'
 import transactionRoutes from '../transactions/routes'
@@ -27,5 +28,6 @@ router.use('/wallet', walletRoutes)
 router.use('/configurations', configurationRoutes)
 router.use('/contact', contactRoutes)
 router.use('/chatbot', chatbotRoutes)
+router.use('/emails', emailRoutes)
 
 export default router
