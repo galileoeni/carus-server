@@ -1,4 +1,5 @@
 import jwt, { JwtPayload } from 'jsonwebtoken'
+
 import { UserRow } from '../@types/user'
 
 const EMAIL_VERIFICATION_EXPIRY = '10m' // 10 minutes
@@ -7,10 +8,12 @@ const EMAIL_VERIFICATION_SECRET = process.env.JWT_SECRET as string
 export const generateEmailVerificationToken = function (
   email: string,
   otp: string,
+  // Longer for links in welcome emails (e.g. '7d')
+  expiresIn: string = EMAIL_VERIFICATION_EXPIRY,
 ): string {
   return jwt.sign({ email, otp }, EMAIL_VERIFICATION_SECRET, {
-    expiresIn: EMAIL_VERIFICATION_EXPIRY,
-  })
+    expiresIn,
+  } as Parameters<typeof jwt.sign>[2])
 }
 
 export const verifyEmailVerificationToken = function (token: string): {

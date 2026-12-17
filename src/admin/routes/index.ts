@@ -37,9 +37,11 @@ import {
 } from '../controllers/admin-management.controller'
 import {
   addBusinessPickup,
+  createBusinessAccount,
   getBusinessDetail,
   listBusinesses,
   listPickupRequests,
+  resendBusinessInvite,
   setBusinessPlan,
   updateBusinessPickup,
 } from '../../business/controllers/admin.controller'
@@ -99,6 +101,8 @@ router.use('/configurations', verifyAdmin, adminConfigurationRoutes)
 
 // Business accounts and their pickups
 router.get('/businesses', verifyAdmin, listBusinesses)
+router.post('/businesses', verifyAdmin, createBusinessAccount)
+router.post('/businesses/:id/invite', verifyAdmin, resendBusinessInvite)
 router.get('/businesses/:id', verifyAdmin, getBusinessDetail)
 router.put('/businesses/:id/plan', verifyAdmin, setBusinessPlan)
 router.post('/businesses/:id/pickups', verifyAdmin, addBusinessPickup)

@@ -1,0 +1,13 @@
+extends baseEmail
+
+block content
+  h4(style="font-family: bold") Hi #{first_name},
+  h2 Your Carus for Business account is ready
+  p The Carus team has set up #{companyName} on Carus for Business. Choose a password to log in, see your pickup schedule and track everything you recycle.
+  p(class="btn")
+    a(href=link) Set your password
+  p Or copy this link into your browser:
+  p
+    a(class="primary" href=link) #{link}
+  p The link works for 7 days. After that, use "Forgot password" on the business login page.
+  p - Carus Recycling

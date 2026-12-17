@@ -1,9 +1,16 @@
+import bcrypt from 'bcryptjs'
 import { isUUID } from 'class-validator'
+import { randomBytes } from 'crypto'
 import { Request, Response } from 'express'
 import { StatusCodes } from 'http-status-codes'
 import Joi from 'joi'
 import { In, LessThan, MoreThanOrEqual, Not } from 'typeorm'
 
+import {
+  loginTakenError,
+  newBusinessUser,
+  normalisePhone,
+} from './auth.controller'
 import { formatCollectedPickup } from './collection.controller'
 import {
   ACTIVE_STATUSES,
@@ -29,8 +36,11 @@ import {
 import { NotificationType } from '../../entities/notification'
 import { User } from '../../entities/user'
 import { generalResponse } from '../../helpers/constants'
+import { sendBusinessInvite } from '../../helpers/emailService'
+import { generateEmailVerificationToken } from '../../helpers/generateToken'
 import { notificationService } from '../../services/notification.service'
 import catchController from '../../utils/catchControllerAsyncs'
+import { registerBusinessSchema } from '../../utils/validators/business'
 
 const userRepository = AppDataSource.getRepository(User)
 const profileRepository = AppDataSource.getRepository(BusinessProfile)
@@ -567,6 +577,125 @@ export const listPickupRequests = catchController(
         },
       })),
       'Success',
+    )
+  },
+)
+
+/* ---------- Create a business account for a client ---------- */
+
+// Same details as self sign-up, minus the password: the contact person gets
+// an email to set one.
+const adminCreateBusinessSchema = registerBusinessSchema.fork(
+  ['password'],
+  (field) => field.strip().optional(),
+)
+const INVITE_DAYS = 7
+
+async function sendSetPasswordEmail(user: User, companyName: string) {
+  const otp = User.generateOTP()
+  await userRepository.update(
+    { id: user.id },
+    { otp, otpExpires: new Date(Date.now() + INVITE_DAYS * 86_400_000) },
+  )
+  const token = generateEmailVerificationToken(
+    user.email as string,
+    otp,
+    `${INVITE_DAYS}d`,
+  )
+  await sendBusinessInvite(
+    user.first_name ?? '',
+    user.email as string,
+    companyName,
+    token,
+  )
+}
+
+export const createBusinessAccount = catchController(
+  async (req: Request, res: Response) => {
+    const { error, value } = adminCreateBusinessSchema.validate(req.body)
+    if (error) return respond(res, StatusCodes.BAD_REQUEST, {}, error.message)
+
+    const email = value.email.toLowerCase()
+    const phone = normalisePhone(value.phone)
+    const taken = await loginTakenError(email, phone)
+    if (taken) return respond(res, StatusCodes.CONFLICT, {}, taken)
+
+    const user = await AppDataSource.transaction(async (manager) => {
+      const created = newBusinessUser(manager, {
+        ...value,
+        email,
+        phone,
+        // Unusable until they set their own through the email link
+        password: await bcrypt.hash(randomBytes(24).toString('hex'), 10),
+        avatarSeed: value.companyName,
+        otp: User.generateOTP(),
+      })
+      // Created by the Carus team, so no email code needed
+      created.status = 'ACTIVE'
+      await manager.save(created)
+      await manager.save(
+        manager.create(BusinessProfile, {
+          user: created,
+          companyName: value.companyName,
+          industry: value.industry,
+          cacNumber: value.cacNumber || null,
+          address: value.address,
+          city: value.city,
+          contactRole: value.contactRole || null,
+          wasteTypes: value.wasteTypes,
+          estimatedMonthlyKg: value.estimatedMonthlyKg ?? null,
+        }),
+      )
+      return created
+    })
+
+    let emailed = true
+    try {
+      await sendSetPasswordEmail(user, value.companyName)
+    } catch (err) {
+      console.error('Business invite email failed', err)
+      emailed = false
+    }
+
+    return respond(
+      res,
+      StatusCodes.CREATED,
+      { id: user.id, email, emailed },
+      emailed
+        ? `Account created. We emailed ${email} a link to set their password.`
+        : 'Account created, but the email did not send. Use "Resend set-password email" on their page.',
+    )
+  },
+)
+
+export const resendBusinessInvite = catchController(
+  async (req: Request, res: Response) => {
+    const business = await findBusiness(req.params.id as string)
+    if (!business) {
+      return respond(res, StatusCodes.NOT_FOUND, {}, BUSINESS_NOT_FOUND)
+    }
+    const profile = await profileRepository.findOne({
+      where: { user: { id: business.id } },
+    })
+    try {
+      await sendSetPasswordEmail(
+        business,
+        profile?.companyName ?? 'Your business',
+      )
+    } catch (err) {
+      console.error('Business invite email failed', err)
+      return respond(
+        res,
+        StatusCodes.BAD_GATEWAY,
+        {},
+        "The email couldn't be sent. Please try again in a few minutes.",
+      )
+    }
+    return respond(
+      res,
+      StatusCodes.OK,
+      {},
+      `Sent ${business.email} a link to set their password`,
     )
   },
 )

@@ -136,6 +136,13 @@ export class User {
   @Column({ nullable: true, type: 'timestamp' })
   lastFailedLogin?: Date | null
 
+  // Weekly update emails; false once they unsubscribe
+  @Column({ default: true })
+  emailUpdates?: boolean
+
+  @Column({ nullable: true, type: 'timestamp' })
+  lastWeeklyEmailAt?: Date | null
+
   @OneToMany(() => Schedule, (orders) => orders.user)
   orders?: Schedule[]
 

@@ -1,0 +1,27 @@
+extends baseEmail
+
+block content
+  h4(style="font-family: bold") Hi #{first_name},
+  if note
+    p(style="background:#eef6f1;border-radius:8px;padding:12px 14px") #{note}
+  h2= headline
+  each line in lines
+    p= line
+  if stats.length
+    table(role="presentation" style="width:100%;margin:8px 0 16px")
+      tbody
+        tr
+          each s in stats
+            td(style="padding:10px;background:#f4f8f5;border-radius:8px;text-align:center")
+              div(style="font-size:20px;font-weight:bold;color:#026937")= s.value
+              div(style="font-size:12px;color:#666")= s.label
+  p
+    strong Tip of the week:
+    |  #{tip}
+  p(class="btn")
+    a(href=ctaLink)= ctaText
+  p - The Carus team
+  p(style="font-size:12px;color:#888;margin-top:24px")
+    | You get this email weekly because you have a Carus account.
+    |
+    a(href=unsubscribeLink style="color:#888") Unsubscribe

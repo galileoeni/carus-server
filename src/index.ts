@@ -25,6 +25,7 @@ import { LOCAL_UPLOAD_ROOT } from './business/services/photos.service'
 import { createRedisClient } from './config/redis'
 import { AppDataSource } from './data-source'
 // import { reminderService } from './services/reminder.service'
+import { initWeeklyEmails } from './services/weeklyEmail.service'
 import mainRoutes from './routes'
 import adminRoutes from './routes/adminRoutes'
 import { socketService } from './services/socket.service'
@@ -153,6 +154,7 @@ const startServer = async () => {
   const httpServer = http.createServer(app)
   socketService.init(httpServer)
   // reminderService.init()
+  initWeeklyEmails()
 
   const server = httpServer.listen(env.PORT, env.HOST, () => {
     console.log(`Server is running at: http://localhost:${env.PORT}`)
